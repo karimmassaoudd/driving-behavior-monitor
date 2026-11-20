@@ -1,0 +1,11 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Driving Behavior Monitor (Android)",
+      "request": "launch",
+      "type": "dart",
+      "deviceId": "adb-R3CWC0DGCFX-UdxR84._adb-tls-connect._tcp"
+    }
+  ]
+}
