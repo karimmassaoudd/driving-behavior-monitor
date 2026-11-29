@@ -1,28 +1,46 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'session_summary_screen.dart';
 import '../widgets/app_widgets.dart';
+import '../services/session_recorder.dart';
+import '../services/session_storage.dart';
 
-class ActiveSessionScreen extends StatelessWidget {
-  const ActiveSessionScreen({super.key});
+class ActiveSessionScreen extends StatefulWidget {
+  const ActiveSessionScreen({super.key, required this.recorder});
+  final SessionRecorder recorder;
+  @override
+  State<ActiveSessionScreen> createState() => _ActiveSessionScreenState();
+}
+
+class _ActiveSessionScreenState extends State<ActiveSessionScreen> {
+  late final Timer _timer;
+  bool _stopping = false;
+  @override
+  void initState() { super.initState(); _timer = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted) setState(() {}); }); }
+  @override
+  void dispose() { _timer.cancel(); if (!_stopping) widget.recorder.cancel(); super.dispose(); }
+  String _time(Duration value) => '${value.inMinutes.remainder(60).toString().padLeft(2, '0')}:${value.inSeconds.remainder(60).toString().padLeft(2, '0')}';
+  Future<void> _stop() async { setState(() => _stopping = true); final session = await widget.recorder.stop(); await SessionStorage().saveSession(session); if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => SessionSummaryScreen(session: session))); }
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [const Text('PROTOTYPE SESSION', style: TextStyle(fontSize: 10, letterSpacing: 1, color: mutedGreen, fontWeight: FontWeight.bold)), const Spacer(), TextButton(onPressed: () => Navigator.popUntil(context, (route) => route.isFirst), child: const Text('Home'))]),
       const Text('Session preview', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
       const SizedBox(height: 48),
-      Container(width: double.infinity, padding: const EdgeInsets.all(25), decoration: BoxDecoration(color: darkGreen, borderRadius: BorderRadius.circular(15)), child: const Column(children: [
-        Text('●  Prototype only · no live detection', style: TextStyle(color: Color(0xFFCBDBCF), fontWeight: FontWeight.w600)), SizedBox(height: 20),
-        Text('18:42', style: TextStyle(color: Colors.white, fontSize: 46, fontWeight: FontWeight.w700)), SizedBox(height: 14),
-        Text('Keep your phone secure. Do not use it while driving.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)), SizedBox(height: 18),
-        Text('Fixed sample timer · no recording', style: TextStyle(color: Colors.white54, fontSize: 12)),
+      Container(width: double.infinity, padding: const EdgeInsets.all(25), decoration: BoxDecoration(color: darkGreen, borderRadius: BorderRadius.circular(15)), child: Column(children: [
+        const Text('●  Recording sensor data', style: TextStyle(color: Color(0xFFCBDBCF), fontWeight: FontWeight.w600)), const SizedBox(height: 20),
+        Text(_time(widget.recorder.elapsed), style: const TextStyle(color: Colors.white, fontSize: 46, fontWeight: FontWeight.w700)), const SizedBox(height: 14),
+        const Text('Keep your phone secure. Do not use it while driving.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)), const SizedBox(height: 12),
+        Text('Detected turns: ${widget.recorder.turningEvents}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)), const SizedBox(height: 8),
+        Text(widget.recorder.sensorsConnected ? 'Phone sensors connected' : 'Connecting to phone sensors…', style: const TextStyle(color: Colors.white54, fontSize: 12)),
       ])),
       const SizedBox(height: 14),
       const _MovementCard(),
       const SizedBox(height: 45),
       const _SafetyNote(),
       const SizedBox(height: 10),
-      PrimaryButton(label: 'Stop session', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SessionSummaryScreen()))),
+      PrimaryButton(label: _stopping ? 'Saving session...' : 'Stop session', onPressed: _stopping ? () {} : _stop),
     ]))),
   );
 }

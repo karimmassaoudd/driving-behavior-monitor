@@ -1,0 +1,29 @@
+import 'dart:math';
+
+/// A conservative experimental turning detector. It uses the rotation-vector
+/// length so it does not depend on the phone's orientation in its holder.
+class MovementDetector {
+  static const double turningThreshold = 0.55; // radians per second
+  static const Duration cooldown = Duration(seconds: 2);
+  static const double smoothing = 0.18;
+
+  double _filteredRotation = 0;
+  DateTime? _lastTurn;
+  int turningEvents = 0;
+
+  void addGyroscopeReading({
+    required double x,
+    required double y,
+    required double z,
+    required DateTime timestamp,
+  }) {
+    final rotation = sqrt(x * x + y * y + z * z);
+    _filteredRotation += smoothing * (rotation - _filteredRotation);
+    final canCountAgain =
+        _lastTurn == null || timestamp.difference(_lastTurn!) >= cooldown;
+    if (_filteredRotation >= turningThreshold && canCountAgain) {
+      turningEvents++;
+      _lastTurn = timestamp;
+    }
+  }
+}

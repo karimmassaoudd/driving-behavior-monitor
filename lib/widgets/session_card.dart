@@ -5,8 +5,9 @@ import '../screens/session_summary_screen.dart';
 import 'app_widgets.dart';
 
 class SessionCard extends StatelessWidget {
-  const SessionCard({super.key, required this.session});
+  const SessionCard({super.key, required this.session, required this.isMostRecent});
   final DrivingSession session;
+  final bool isMostRecent;
 
   @override
   Widget build(BuildContext context) {
@@ -28,16 +29,16 @@ class SessionCard extends StatelessWidget {
             Row(children: [
               Text(session.name, style: const TextStyle(color: mutedGreen, fontWeight: FontWeight.w700, fontSize: 12)),
               const Spacer(),
-              if (session.isMostRecent) const Chip(
+              if (isMostRecent) const Chip(
                 label: Text('Most recent', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
               ),
             ]),
             const SizedBox(height: 8),
-            Text(session.date, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            Text('${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year}, ${session.startedAt.hour.toString().padLeft(2, '0')}:${session.startedAt.minute.toString().padLeft(2, '0')}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             const SizedBox(height: 8),
-            Text(session.duration, style: const TextStyle(color: Colors.black54)),
+            Text('${session.duration.inMinutes} min ${session.duration.inSeconds.remainder(60).toString().padLeft(2, '0')} sec', style: const TextStyle(color: Colors.black54)),
           ]),
         ),
       ),

@@ -1,32 +1,37 @@
 class DrivingSession {
   const DrivingSession({
-    required this.name,
-    required this.date,
+    required this.id,
+    required this.startedAt,
     required this.duration,
-    this.isMostRecent = false,
+    required this.turningEvents,
+    this.accelerationEvents,
+    this.brakingEvents,
   });
 
-  final String name;
-  final String date;
-  final String duration;
-  final bool isMostRecent;
-}
+  final String id;
+  final DateTime startedAt;
+  final Duration duration;
+  final int turningEvents;
+  final int? accelerationEvents;
+  final int? brakingEvents;
 
-const sampleSessions = [
-  DrivingSession(
-    name: 'Session 1',
-    date: '18 March 2026, 14:20',
-    duration: '18 min 42 sec',
-    isMostRecent: true,
-  ),
-  DrivingSession(
-    name: 'Session 2',
-    date: '15 March 2026, 09:10',
-    duration: '12 min 05 sec',
-  ),
-  DrivingSession(
-    name: 'Session 3',
-    date: '11 March 2026, 17:35',
-    duration: '25 min 16 sec',
-  ),
-];
+  String get name => 'Session ${startedAt.day}-${startedAt.month}';
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'startedAt': startedAt.toIso8601String(),
+        'durationSeconds': duration.inSeconds,
+        'turningEvents': turningEvents,
+        'accelerationEvents': accelerationEvents,
+        'brakingEvents': brakingEvents,
+      };
+
+  factory DrivingSession.fromJson(Map<String, dynamic> json) => DrivingSession(
+        id: json['id'] as String,
+        startedAt: DateTime.parse(json['startedAt'] as String),
+        duration: Duration(seconds: json['durationSeconds'] as int),
+        turningEvents: json['turningEvents'] as int? ?? 0,
+        accelerationEvents: json['accelerationEvents'] as int?,
+        brakingEvents: json['brakingEvents'] as int?,
+      );
+}

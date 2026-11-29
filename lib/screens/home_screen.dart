@@ -2,10 +2,31 @@ import 'package:flutter/material.dart';
 
 import 'active_session_screen.dart';
 import 'driving_history_screen.dart';
+import '../services/session_recorder.dart';
 import '../widgets/app_widgets.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _starting = false;
+
+  Future<void> _startSession() async {
+    setState(() => _starting = true);
+    final recorder = SessionRecorder();
+    final sensorsReady = await recorder.start();
+    if (!mounted) return;
+    setState(() => _starting = false);
+    if (!sensorsReady) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(recorder.errorMessage!)));
+      return;
+    }
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => ActiveSessionScreen(recorder: recorder)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +60,7 @@ class HomeScreen extends StatelessWidget {
             const SizedBox(height: 16),
             const _Notice(text: 'Sample-data prototype. No phone sensors are recording.'),
             const SizedBox(height: 35),
-            PrimaryButton(label: 'Preview sample session', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ActiveSessionScreen()))),
+            PrimaryButton(label: _starting ? 'Checking phone sensors...' : 'Start driving session', onPressed: _starting ? () {} : _startSession),
             const SizedBox(height: 10),
             SizedBox(width: double.infinity, height: 48, child: OutlinedButton(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DrivingHistoryScreen())),
