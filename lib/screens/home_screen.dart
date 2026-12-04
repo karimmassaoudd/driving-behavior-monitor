@@ -8,6 +8,7 @@ import 'active_session_screen.dart';
 import 'driving_history_screen.dart';
 import '../services/session_recorder.dart';
 import '../widgets/app_widgets.dart';
+import '../main.dart' show setThemePreference;
 
 Widget _photoPreview(String path, double zoom, double x, double y) => ClipRect(
   child: Transform.scale(scale: zoom, alignment: Alignment(-x, -y), child: Image.file(File(path), width: double.infinity, height: double.infinity, fit: BoxFit.cover, alignment: Alignment(x, y), errorBuilder: (_, __, ___) => const CarIllustration())),
@@ -28,6 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
   double _photoX = 0;
   double _photoY = 0;
   int _illustration = 0;
+  bool _showIllustration = false;
 
   @override
   void initState() {
@@ -39,7 +41,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final prefs = await SharedPreferences.getInstance();
     final path = prefs.getString('car_photo');
     final illustration = prefs.getInt('car_illustration') ?? 0;
-    if (mounted) setState(() => _illustration = illustration);
+    final showIllustration = prefs.getBool('show_illustration') ?? false;
+    if (mounted) setState(() { _illustration = illustration; _showIllustration = showIllustration; });
     if (path != null && await File(path).exists() && mounted) {
       setState(() { _photoPath = path; _photoZoom = prefs.getDouble('photo_zoom') ?? 1; _photoX = prefs.getDouble('photo_x') ?? 0; _photoY = prefs.getDouble('photo_y') ?? 0; });
     }
@@ -67,10 +70,11 @@ class _HomeScreenState extends State<HomeScreen> {
       final prefs = await SharedPreferences.getInstance();
       final oldPath = prefs.getString('car_photo');
       await prefs.setString('car_photo', saved.path);
+      await prefs.setBool('show_illustration', false);
       await prefs.setDouble('photo_zoom', zoom);
       await prefs.setDouble('photo_x', x);
       await prefs.setDouble('photo_y', y);
-      if (mounted) setState(() { _photoPath = saved.path; _photoZoom = zoom; _photoX = x; _photoY = y; });
+      if (mounted) setState(() { _photoPath = saved.path; _showIllustration = false; _photoZoom = zoom; _photoX = x; _photoY = y; });
       if (oldPath != null && oldPath.startsWith('${directory.path}${Platform.pathSeparator}car_photo_')) {
         final old = File(oldPath);
         if (await old.exists()) await old.delete();
@@ -130,22 +134,23 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const _TopRow(label: 'Driving research'),
+            Align(alignment: Alignment.centerRight, child: PopupMenuButton<ThemeMode>(tooltip: 'Appearance', onSelected: setThemePreference, itemBuilder: (_) => const [PopupMenuItem(value: ThemeMode.system, child: Text('System default')), PopupMenuItem(value: ThemeMode.light, child: Text('Light')), PopupMenuItem(value: ThemeMode.dark, child: Text('Dark'))], child: const Icon(Icons.brightness_6_outlined))),
             const SizedBox(height: 8),
             const Text('Driving behavior monitor', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
             const SizedBox(height: 18),
-            if (_photoPath == null) CarIllustration(variant: _illustration) else ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(height: 124, width: double.infinity, child: _photoPreview(_photoPath!, _photoZoom, _photoX, _photoY))),
+            if (_photoPath == null || _showIllustration) CarIllustration(variant: _illustration) else ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(height: 124, width: double.infinity, child: _photoPreview(_photoPath!, _photoZoom, _photoX, _photoY))),
             Wrap(spacing: 8, children: [
               TextButton.icon(onPressed: () => _choosePhoto(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose photo')),
               TextButton.icon(onPressed: () => _choosePhoto(ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Take photo')),
               if (_photoPath != null) TextButton(onPressed: _removePhoto, child: const Text('Remove')),
-              PopupMenuButton<int>(tooltip: 'Choose illustration', onSelected: (value) async { final prefs = await SharedPreferences.getInstance(); await prefs.setInt('car_illustration', value); await prefs.remove('car_photo'); if (mounted) setState(() { _illustration = value; _photoPath = null; }); }, itemBuilder: (_) => const [PopupMenuItem(value: 0, child: Text('Car')), PopupMenuItem(value: 1, child: Text('Electric car')), PopupMenuItem(value: 2, child: Text('Van'))], child: const Padding(padding: EdgeInsets.all(12), child: Text('Illustrations'))),
+              PopupMenuButton<int>(tooltip: 'Choose illustration', onSelected: (value) async { final prefs = await SharedPreferences.getInstance(); if (value >= 0) await prefs.setInt('car_illustration', value); await prefs.setBool('show_illustration', value >= 0); if (mounted) setState(() { if (value >= 0) _illustration = value; _showIllustration = value >= 0; }); }, itemBuilder: (_) => [if (_photoPath != null) const PopupMenuItem(value: -1, child: Text('My photo')), const PopupMenuItem(value: 0, child: Text('Car')), const PopupMenuItem(value: 1, child: Text('Electric car')), const PopupMenuItem(value: 2, child: Text('Van'))], child: const Padding(padding: EdgeInsets.all(12), child: Text('Appearance'))),
             ]),
             const SizedBox(height: 6),
-            Text(_photoPath == null ? 'Illustrative image · not a recorded journey' : 'Your car photo is stored on this device.', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+            Text(_photoPath == null || _showIllustration ? 'Illustration' : 'Photo stored on this device', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 18),
             const Text('Record your driving session using phone sensors and review your journey afterwards.', style: TextStyle(fontSize: 16)),
             const SizedBox(height: 14),
-            const Text('Explore speeding up, braking and turning.', style: TextStyle(color: Colors.black54)),
+            Text('Explore speeding up, braking and turning.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const MovementExamples(),
             const SizedBox(height: 16),
             Container(
@@ -168,7 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 10),
             SizedBox(width: double.infinity, height: 48, child: OutlinedButton(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DrivingHistoryScreen())),
-              style: OutlinedButton.styleFrom(foregroundColor: darkGreen, side: const BorderSide(color: Color(0xFFDBDFD7)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+              style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary, side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
               child: const Text('View driving history'),
             )),
           ]),

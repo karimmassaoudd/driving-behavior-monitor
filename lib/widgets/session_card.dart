@@ -38,7 +38,7 @@ class SessionCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text('${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year}, ${session.startedAt.hour.toString().padLeft(2, '0')}:${session.startedAt.minute.toString().padLeft(2, '0')}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             const SizedBox(height: 8),
-            Text('${session.duration.inMinutes} min ${session.duration.inSeconds.remainder(60).toString().padLeft(2, '0')} sec', style: const TextStyle(color: Colors.black54)),
+            Text('${session.duration.inMinutes} min ${session.duration.inSeconds.remainder(60).toString().padLeft(2, '0')} sec', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
         ),
       ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:geolocator/geolocator.dart';
 import '../models/driving_session.dart';
@@ -20,6 +21,12 @@ class SessionRecorder {
   StreamSubscription<Position>? _locationSubscription;
   bool get locationActive => _locationSubscription != null;
   final List<LocationPoint> _locations = [];
+  double _motion = 0;
+  double _rotation = 0;
+  double get motionActivity => _motion;
+  double get rotationActivity => _rotation;
+  List<DateTime> get recentTurns => List.unmodifiable(_detector.turnTimestamps);
+  DateTime? get startedAt => _startedAt;
 
   Future<String?> enableLocation() async {
     try {
@@ -49,15 +56,17 @@ class SessionRecorder {
 
   Future<bool> start() async {
     _accelerometerSubscription = userAccelerometerEventStream().listen(
-      (_) => _receivedAccelerometer = true,
-      onError: (_) => errorMessage = 'The accelerometer is unavailable on this phone.',
+      (event) { _receivedAccelerometer = true; final magnitude = sqrt(event.x * event.x + event.y * event.y + event.z * event.z); _motion += 0.12 * (magnitude - _motion); },
+      onError: (_) { _receivedAccelerometer = false; errorMessage = 'The accelerometer is unavailable on this phone.'; },
     );
     _gyroscopeSubscription = gyroscopeEventStream().listen(
       (event) {
         _receivedGyroscope = true;
+        final magnitude = sqrt(event.x * event.x + event.y * event.y + event.z * event.z);
+        _rotation += 0.12 * (magnitude - _rotation);
         _detector.addGyroscopeReading(x: event.x, y: event.y, z: event.z, timestamp: DateTime.now());
       },
-      onError: (_) => errorMessage = 'The gyroscope is unavailable on this phone.',
+      onError: (_) { _receivedGyroscope = false; errorMessage = 'The gyroscope is unavailable on this phone.'; },
     );
     await Future<void>.delayed(const Duration(seconds: 1));
     if (!sensorsConnected || errorMessage != null) {
