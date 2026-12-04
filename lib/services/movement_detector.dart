@@ -10,6 +10,14 @@ class MovementDetector {
   double _filteredRotation = 0;
   DateTime? _lastTurn;
   int turningEvents = 0;
+  final List<DateTime> turnTimestamps = [];
+
+  void reset() {
+    _filteredRotation = 0;
+    _lastTurn = null;
+    turningEvents = 0;
+    turnTimestamps.clear();
+  }
 
   void addGyroscopeReading({
     required double x,
@@ -23,6 +31,7 @@ class MovementDetector {
         _lastTurn == null || timestamp.difference(_lastTurn!) >= cooldown;
     if (_filteredRotation >= turningThreshold && canCountAgain) {
       turningEvents++;
+      turnTimestamps.add(timestamp);
       _lastTurn = timestamp;
     }
   }

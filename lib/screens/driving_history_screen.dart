@@ -13,7 +13,7 @@ class DrivingHistoryScreen extends StatelessWidget {
       if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
       final sessions = snapshot.data!;
       return SingleChildScrollView(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [const Text('PREVIOUS SESSIONS', style: TextStyle(fontSize: 10, letterSpacing: 1, color: mutedGreen, fontWeight: FontWeight.bold)), const Spacer(), TextButton(onPressed: () => Navigator.popUntil(context, (route) => route.isFirst), child: const Text('Home'))]),
+        Row(children: [const Text('Previous sessions', style: TextStyle(fontSize: 10, letterSpacing: 1, color: mutedGreen, fontWeight: FontWeight.bold)), const Spacer(), TextButton(onPressed: () => Navigator.popUntil(context, (route) => route.isFirst), child: const Text('Home'))]),
         const Text('Driving history', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)), const SizedBox(height: 13),
         const Text('Sessions saved on this phone.', style: TextStyle(color: Colors.black54)), const SizedBox(height: 14),
         if (sessions.isEmpty) Container(width: double.infinity, padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: softGreen, borderRadius: BorderRadius.circular(12)), child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('No recorded sessions yet', style: TextStyle(fontWeight: FontWeight.bold)), SizedBox(height: 6), Text('Start a driving session before driving. Your completed sessions will appear here.', style: TextStyle(color: Colors.black54))])) else ...sessions.asMap().entries.map((entry) => SessionCard(session: entry.value, isMostRecent: entry.key == 0)),

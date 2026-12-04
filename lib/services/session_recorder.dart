@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:sensors_plus/sensors_plus.dart';
+import 'package:geolocator/geolocator.dart';
 import '../models/driving_session.dart';
 import 'movement_detector.dart';
 
@@ -12,14 +13,37 @@ class SessionRecorder {
   bool _receivedAccelerometer = false;
   bool _receivedGyroscope = false;
   String? errorMessage;
+  String? locationError;
+  StreamSubscription<Position>? _locationSubscription;
+  final List<LocationPoint> _locations = [];
+
+  Future<String?> enableLocation() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return 'Location services are turned off.';
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return 'Location permission was not granted.';
+      _locationSubscription = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 10)).listen((position) {
+        if (_stopwatch.isRunning && position.accuracy > 0 && position.accuracy <= 100) {
+          _locations.add(LocationPoint(latitude: position.latitude, longitude: position.longitude, time: position.timestamp, accuracy: position.accuracy));
+        }
+      }, onError: (_) { locationError = 'Location updates stopped. Check GPS and permissions.'; });
+      return null;
+    } catch (_) {
+      return 'Could not start location tracking.';
+    }
+  }
+
+  Future<void> stopLocation() async {
+    await _locationSubscription?.cancel();
+    _locationSubscription = null;
+  }
 
   Duration get elapsed => _stopwatch.elapsed;
   int get turningEvents => _detector.turningEvents;
   bool get sensorsConnected => _receivedAccelerometer && _receivedGyroscope;
 
   Future<bool> start() async {
-    _startedAt = DateTime.now();
-    _stopwatch.start();
     _accelerometerSubscription = userAccelerometerEventStream().listen(
       (_) => _receivedAccelerometer = true,
       onError: (_) => errorMessage = 'The accelerometer is unavailable on this phone.',
@@ -37,6 +61,10 @@ class SessionRecorder {
       errorMessage ??= 'This phone did not provide both required sensor streams.';
       return false;
     }
+    // The readiness check is not part of the driver's recorded session.
+    _detector.reset();
+    _startedAt = DateTime.now();
+    _stopwatch.start();
     return true;
   }
 
@@ -48,6 +76,8 @@ class SessionRecorder {
       startedAt: _startedAt!,
       duration: _stopwatch.elapsed,
       turningEvents: _detector.turningEvents,
+      turnTimestamps: List.of(_detector.turnTimestamps),
+      locations: List.of(_locations),
     );
   }
 
@@ -57,6 +87,7 @@ class SessionRecorder {
   }
 
   Future<void> _cancelSubscriptions() async {
+    await stopLocation();
     await _accelerometerSubscription?.cancel();
     await _gyroscopeSubscription?.cancel();
     _accelerometerSubscription = null;

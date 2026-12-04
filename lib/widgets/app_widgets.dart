@@ -4,6 +4,47 @@ const darkGreen = Color(0xFF263B31);
 const mutedGreen = Color(0xFF507060);
 const softGreen = Color(0xFFEDF0E8);
 
+/// Illustrations shown before a trip, never while a session is active.
+class MovementExamples extends StatefulWidget {
+  const MovementExamples({super.key});
+
+  @override
+  State<MovementExamples> createState() => _MovementExamplesState();
+}
+
+class _MovementExamplesState extends State<MovementExamples>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController controller = AnimationController(
+    vsync: this, duration: const Duration(seconds: 3),
+  )..repeat();
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return AnimatedBuilder(animation: controller, builder: (context, _) {
+      final t = reduced ? 0.5 : controller.value;
+      return Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+        _example('Speeding up', Curves.easeIn.transform(t), 0),
+        _example('Braking', Curves.easeOut.transform(t), 0),
+        _example('Turning', t, t * 1.2),
+      ]);
+    });
+  }
+
+  Widget _example(String label, double progress, double angle) => Column(children: [
+    SizedBox(width: 80, height: 45, child: Stack(children: [
+      Positioned(left: progress * 45, top: 8, child: Transform.rotate(angle: angle, child: const Icon(Icons.directions_car, color: mutedGreen))),
+    ])),
+    Text(label, style: const TextStyle(fontSize: 11)),
+  ]);
+}
+
 class CarIllustration extends StatelessWidget {
   const CarIllustration({super.key});
 

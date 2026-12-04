@@ -9,9 +9,15 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_map: ^8.4.0
+  geolocator: ^14.1.2
+  image_picker: ^1.2.4
+  latlong2: ^0.10.1
+  path_provider: ^2.1.6
+  # 2.6.0 introduces a native hook that fails with this Windows SDK path.
+  path_provider_foundation: 2.4.2
   sensors_plus: ^6.1.1
   shared_preferences: ^2.3.2
-
 dev_dependencies:
   flutter_test:
     sdk: flutter

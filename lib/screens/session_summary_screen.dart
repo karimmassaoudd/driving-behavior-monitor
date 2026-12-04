@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import '../models/driving_session.dart';
 import '../widgets/app_widgets.dart';
 import 'driving_history_screen.dart';
@@ -9,7 +11,7 @@ class SessionSummaryScreen extends StatelessWidget {
   String _duration(Duration value) => '${value.inMinutes} minutes and ${value.inSeconds.remainder(60)} seconds';
   @override
   Widget build(BuildContext context) => Scaffold(body: SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Row(children: [const Text('SESSION COMPLETE', style: TextStyle(fontSize: 10, letterSpacing: 1, color: mutedGreen, fontWeight: FontWeight.bold)), const Spacer(), TextButton(onPressed: () => Navigator.popUntil(context, (route) => route.isFirst), child: const Text('Home'))]),
+    Row(children: [const Text('Session complete', style: TextStyle(fontSize: 10, letterSpacing: 1, color: mutedGreen, fontWeight: FontWeight.bold)), const Spacer(), TextButton(onPressed: () => Navigator.popUntil(context, (route) => route.isFirst), child: const Text('Home'))]),
     const Text('Session summary', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)), const SizedBox(height: 9),
     Text('${session.name} · ${session.startedAt.day}/${session.startedAt.month}/${session.startedAt.year}', style: const TextStyle(color: Colors.black54)), const SizedBox(height: 12),
     Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: softGreen, borderRadius: BorderRadius.circular(10)), child: const Text('Experimental sensor results only. They are not driving scores or a measurement of driving quality.', style: TextStyle(fontSize: 12, color: Colors.black54))), const SizedBox(height: 12),
@@ -18,6 +20,31 @@ class SessionSummaryScreen extends StatelessWidget {
     const _EventCard(number: '—', title: 'Acceleration events', description: 'Not available yet: phone orientation calibration is required.'),
     const _EventCard(number: '—', title: 'Braking events', description: 'Not available yet: phone orientation calibration is required.'),
     _EventCard(number: '${session.turningEvents}', title: 'Turning events', description: 'Experimental moments of filtered phone rotation.'),
+    const SizedBox(height: 12),
+    const Text('Journey events', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+    const SizedBox(height: 8),
+    if (session.turnTimestamps == null)
+      const Text('Event times were not recorded for this older session.')
+    else if (session.turnTimestamps!.isEmpty)
+      const Text('No turning events were detected.')
+    else
+      ...session.turnTimestamps!.map((time) {
+        final elapsed = time.difference(session.startedAt);
+        final minutes = elapsed.inMinutes.toString().padLeft(2, '0');
+        final seconds = elapsed.inSeconds.remainder(60).toString().padLeft(2, '0');
+        final nearby = session.locations.where((p) => p.accuracy <= 50 && p.time.difference(time).abs() <= const Duration(seconds: 10)).toList()..sort((a, b) => a.time.difference(time).abs().compareTo(b.time.difference(time).abs()));
+        return ListTile(leading: const Icon(Icons.turn_right, color: mutedGreen), title: Text('Turning event detected at $minutes:$seconds'), subtitle: Text(nearby.isEmpty ? 'Experimental phone rotation detection · location unavailable' : 'Approximate location: ${nearby.first.latitude.toStringAsFixed(5)}, ${nearby.first.longitude.toStringAsFixed(5)} (±${nearby.first.accuracy.round()} m)'), contentPadding: EdgeInsets.zero);
+      }),
+    if (session.locations.isNotEmpty) ...[
+      const SizedBox(height: 16),
+      const Text('Recorded route', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      const Text('Map requires internet. Gaps can occur when GPS is unavailable.', style: TextStyle(fontSize: 12)),
+      SizedBox(height: 240, child: FlutterMap(options: MapOptions(initialCenter: LatLng(session.locations.first.latitude, session.locations.first.longitude), initialZoom: 13), children: [
+        TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.example.driving_behavior_monitor'),
+        PolylineLayer(polylines: [Polyline(points: session.locations.map((p) => LatLng(p.latitude, p.longitude)).toList(), strokeWidth: 4, color: darkGreen)]),
+        ExpandableAttributionLayer(expandedBuilder: (_) => const Text('© OpenStreetMap contributors')),
+      ])),
+    ],
     const SizedBox(height: 65), PrimaryButton(label: 'View driving history', onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DrivingHistoryScreen()))),
   ]))));
 }
