@@ -23,6 +23,9 @@ void main() {
       z: 0,
       timestamp: startedAt.add(const Duration(seconds: 1)),
     );
+    for (var i = 0; i < 20; i++) {
+      detector.addGyroscopeReading(x: 0, y: 0, z: 0, timestamp: startedAt.add(const Duration(seconds: 2)));
+    }
     detector.addGyroscopeReading(
       x: 4,
       y: 0,
@@ -31,6 +34,7 @@ void main() {
     );
 
     expect(detector.turningEvents, 2);
+    expect(detector.turnTimestamps, [startedAt, startedAt.add(const Duration(seconds: 3))]);
 
     detector.reset();
     expect(detector.turningEvents, 0);
@@ -57,5 +61,7 @@ void main() {
     expect(sessions.single.turnTimestamps, session.turnTimestamps);
     expect(sessions.single.locations.single.latitude, 51.4);
     expect(sessions.single.locations.single.time, session.locations.single.time);
+    expect(sessions.single.locationNear(DateTime(2026, 1, 1, 12, 0, 25)), isNotNull);
+    expect(sessions.single.locationNear(DateTime(2026, 1, 1, 12, 1)), isNull);
   });
 }

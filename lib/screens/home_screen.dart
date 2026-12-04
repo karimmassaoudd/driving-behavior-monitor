@@ -9,6 +9,10 @@ import 'driving_history_screen.dart';
 import '../services/session_recorder.dart';
 import '../widgets/app_widgets.dart';
 
+Widget _photoPreview(String path, double zoom, double x, double y) => ClipRect(
+  child: Transform.scale(scale: zoom, alignment: Alignment(-x, -y), child: Image.file(File(path), width: double.infinity, height: double.infinity, fit: BoxFit.cover, alignment: Alignment(x, y), errorBuilder: (_, __, ___) => const CarIllustration())),
+);
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -20,6 +24,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _starting = false;
   bool _useLocation = false;
   String? _photoPath;
+  double _photoZoom = 1;
+  double _photoX = 0;
+  double _photoY = 0;
+  int _illustration = 0;
 
   @override
   void initState() {
@@ -30,8 +38,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadPhoto() async {
     final prefs = await SharedPreferences.getInstance();
     final path = prefs.getString('car_photo');
-    if (mounted && path != null && await File(path).exists()) {
-      setState(() => _photoPath = path);
+    final illustration = prefs.getInt('car_illustration') ?? 0;
+    if (mounted) setState(() => _illustration = illustration);
+    if (path != null && await File(path).exists() && mounted) {
+      setState(() { _photoPath = path; _photoZoom = prefs.getDouble('photo_zoom') ?? 1; _photoX = prefs.getDouble('photo_x') ?? 0; _photoY = prefs.getDouble('photo_y') ?? 0; });
     }
   }
 
@@ -39,12 +49,28 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final selected = await ImagePicker().pickImage(source: source, imageQuality: 85);
       if (selected == null) return;
+      if (!mounted) return;
+      double zoom = 1, x = 0, y = 0;
+      final accepted = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, update) => AlertDialog(
+        title: const Text('Adjust photo'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(height: 124, width: double.infinity, child: _photoPreview(selected.path, zoom, x, y))),
+          const Text('Zoom'), Slider(value: zoom, min: 1, max: 3, onChanged: (v) => update(() => zoom = v)),
+          const Text('Horizontal position'), Slider(value: x, min: -1, max: 1, onChanged: (v) => update(() => x = v)),
+          const Text('Vertical position'), Slider(value: y, min: -1, max: 1, onChanged: (v) => update(() => y = v)),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save'))],
+      )));
+      if (accepted != true) return;
       final directory = await getApplicationDocumentsDirectory();
       final saved = await File(selected.path).copy('${directory.path}/car_photo_${DateTime.now().microsecondsSinceEpoch}.jpg');
       final prefs = await SharedPreferences.getInstance();
       final oldPath = prefs.getString('car_photo');
       await prefs.setString('car_photo', saved.path);
-      if (mounted) setState(() => _photoPath = saved.path);
+      await prefs.setDouble('photo_zoom', zoom);
+      await prefs.setDouble('photo_x', x);
+      await prefs.setDouble('photo_y', y);
+      if (mounted) setState(() { _photoPath = saved.path; _photoZoom = zoom; _photoX = x; _photoY = y; });
       if (oldPath != null && oldPath.startsWith('${directory.path}${Platform.pathSeparator}car_photo_')) {
         final old = File(oldPath);
         if (await old.exists()) await old.delete();
@@ -55,6 +81,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _removePhoto() async {
+    try {
     final prefs = await SharedPreferences.getInstance();
     final path = prefs.getString('car_photo');
     await prefs.remove('car_photo');
@@ -63,6 +90,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (path != null && path.startsWith('${directory.path}${Platform.pathSeparator}car_photo_')) {
       final file = File(path);
       if (await file.exists()) await file.delete();
+    }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not remove the photo. Please try again.')));
     }
   }
 
@@ -101,13 +131,14 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const _TopRow(label: 'Driving research'),
             const SizedBox(height: 8),
-            const Text('Driving Behavior Monitor', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
+            const Text('Driving behavior monitor', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
             const SizedBox(height: 18),
-            if (_photoPath == null) const CarIllustration() else ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(_photoPath!), height: 124, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const CarIllustration())),
+            if (_photoPath == null) CarIllustration(variant: _illustration) else ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(height: 124, width: double.infinity, child: _photoPreview(_photoPath!, _photoZoom, _photoX, _photoY))),
             Wrap(spacing: 8, children: [
               TextButton.icon(onPressed: () => _choosePhoto(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose photo')),
               TextButton.icon(onPressed: () => _choosePhoto(ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Take photo')),
               if (_photoPath != null) TextButton(onPressed: _removePhoto, child: const Text('Remove')),
+              PopupMenuButton<int>(tooltip: 'Choose illustration', onSelected: (value) async { final prefs = await SharedPreferences.getInstance(); await prefs.setInt('car_illustration', value); await prefs.remove('car_photo'); if (mounted) setState(() { _illustration = value; _photoPath = null; }); }, itemBuilder: (_) => const [PopupMenuItem(value: 0, child: Text('Car')), PopupMenuItem(value: 1, child: Text('Electric car')), PopupMenuItem(value: 2, child: Text('Van'))], child: const Padding(padding: EdgeInsets.all(12), child: Text('Illustrations'))),
             ]),
             const SizedBox(height: 6),
             Text(_photoPath == null ? 'Illustrative image · not a recorded journey' : 'Your car photo is stored on this device.', style: const TextStyle(fontSize: 11, color: Colors.black54)),

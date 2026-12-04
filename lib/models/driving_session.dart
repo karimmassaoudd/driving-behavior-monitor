@@ -16,6 +16,7 @@ class DrivingSession {
     this.brakingEvents,
     this.turnTimestamps,
     this.locations = const [],
+    this.videoPath,
   });
 
   final String id;
@@ -26,8 +27,15 @@ class DrivingSession {
   final int? brakingEvents;
   final List<DateTime>? turnTimestamps;
   final List<LocationPoint> locations;
+  final String? videoPath;
 
   String get name => 'Session ${startedAt.day}-${startedAt.month}';
+
+  LocationPoint? locationNear(DateTime time) {
+    final candidates = locations.where((point) => point.accuracy > 0 && point.accuracy <= 50 && point.time.difference(time).abs() <= const Duration(seconds: 10)).toList()
+      ..sort((a, b) => a.time.difference(time).abs().compareTo(b.time.difference(time).abs()));
+    return candidates.isEmpty ? null : candidates.first;
+  }
 
   Map<String, Object?> toJson() => {
         'id': id,
@@ -38,6 +46,7 @@ class DrivingSession {
         'brakingEvents': brakingEvents,
         'turnTimestamps': turnTimestamps?.map((t) => t.toIso8601String()).toList(),
         'locations': locations.map((p) => p.toJson()).toList(),
+        'videoPath': videoPath,
       };
 
   factory DrivingSession.fromJson(Map<String, dynamic> json) => DrivingSession(
@@ -50,5 +59,6 @@ class DrivingSession {
         turnTimestamps: (json['turnTimestamps'] as List<dynamic>?)
             ?.map((value) => DateTime.parse(value as String)).toList(),
         locations: (json['locations'] as List<dynamic>? ?? []).map((p) => LocationPoint.fromJson(p as Map<String, dynamic>)).toList(),
+        videoPath: json['videoPath'] as String?,
       );
 }

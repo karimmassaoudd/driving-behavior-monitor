@@ -16,16 +16,33 @@ class ActiveSessionScreen extends StatefulWidget {
 class _ActiveSessionScreenState extends State<ActiveSessionScreen> with WidgetsBindingObserver {
   late final Timer _timer;
   bool _stopping = false;
+  bool _videoBusy = false;
   @override
   void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); _timer = Timer.periodic(const Duration(seconds: 1), (_) { if (mounted) setState(() {}); }); }
   @override
   void dispose() { WidgetsBinding.instance.removeObserver(this); _timer.cancel(); if (!_stopping) widget.recorder.cancel(); super.dispose(); }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) {
+    if (state != AppLifecycleState.resumed && widget.recorder.locationActive) {
       widget.recorder.stopLocation();
       widget.recorder.locationError = 'GPS stopped because the app left the foreground.';
     }
+    if (state != AppLifecycleState.resumed && widget.recorder.video.recording) {
+      _stopVideo();
+    }
+  }
+  Future<void> _startVideo() async {
+    setState(() => _videoBusy = true);
+    try { await widget.recorder.video.start(); }
+    catch (_) { widget.recorder.videoError = 'Camera unavailable or permission denied. Check permissions and storage.'; }
+    if (mounted) setState(() => _videoBusy = false);
+  }
+  Future<void> _stopVideo() async {
+    if (_videoBusy) return;
+    if (mounted) setState(() => _videoBusy = true);
+    try { await widget.recorder.video.stop(); }
+    catch (_) { widget.recorder.videoError = 'Video could not be saved. Check storage.'; }
+    if (mounted) setState(() => _videoBusy = false);
   }
   String _time(Duration value) => '${value.inMinutes.remainder(60).toString().padLeft(2, '0')}:${value.inSeconds.remainder(60).toString().padLeft(2, '0')}';
   Future<void> _stop() async { setState(() => _stopping = true); final session = await widget.recorder.stop(); await SessionStorage().saveSession(session); if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => SessionSummaryScreen(session: session))); }
@@ -42,13 +59,19 @@ class _ActiveSessionScreenState extends State<ActiveSessionScreen> with WidgetsB
         Text('Detected turns: ${widget.recorder.turningEvents}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)), const SizedBox(height: 8),
         Text(widget.recorder.sensorsConnected ? 'Phone sensors connected' : 'Connecting to phone sensors…', style: const TextStyle(color: Colors.white54, fontSize: 12)),
         if (widget.recorder.locationError != null) Text(widget.recorder.locationError!, style: const TextStyle(color: Colors.white70)),
+        if (widget.recorder.locationActive) TextButton(onPressed: () async { await widget.recorder.stopLocation(); if (mounted) setState(() => widget.recorder.locationError = 'GPS stopped for this session.'); }, child: const Text('Stop GPS after parking')),
+        if (widget.recorder.video.recording) const Text('● Video recording', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+        if (widget.recorder.videoError != null) Text(widget.recorder.videoError!, style: const TextStyle(color: Colors.white70)),
+        if (widget.recorder.video.savedPath != null) const Text('Video saved locally', style: TextStyle(color: Colors.white70)),
       ])),
       const SizedBox(height: 14),
       const _MovementCard(),
       const SizedBox(height: 45),
       const _SafetyNote(),
+      const Text('Optional silent video uses camera storage and battery. Start or stop only while parked.', style: TextStyle(fontSize: 12)),
+      if (widget.recorder.video.savedPath == null) TextButton.icon(onPressed: _videoBusy || _stopping ? null : (widget.recorder.video.recording ? _stopVideo : _startVideo), icon: Icon(widget.recorder.video.recording ? Icons.stop : Icons.videocam), label: Text(widget.recorder.video.recording ? 'Stop video' : 'Start video')),
       const SizedBox(height: 10),
-      PrimaryButton(label: _stopping ? 'Saving session...' : 'Stop session', onPressed: _stopping ? () {} : _stop),
+      PrimaryButton(label: _stopping ? 'Saving session...' : 'Stop session', onPressed: _stopping || _videoBusy ? () {} : _stop),
     ]))),
   );
 }

@@ -16,7 +16,18 @@ class _MovementExamplesState extends State<MovementExamples>
     with SingleTickerProviderStateMixin {
   late final AnimationController controller = AnimationController(
     vsync: this, duration: const Duration(seconds: 3),
-  )..repeat();
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      controller.stop();
+      controller.value = 0.5;
+    } else if (!controller.isAnimating) {
+      controller.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -30,23 +41,26 @@ class _MovementExamplesState extends State<MovementExamples>
     return AnimatedBuilder(animation: controller, builder: (context, _) {
       final t = reduced ? 0.5 : controller.value;
       return Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-        _example('Speeding up', Curves.easeIn.transform(t), 0),
-        _example('Braking', Curves.easeOut.transform(t), 0),
-        _example('Turning', t, t * 1.2),
+        _example('Speeding up', Curves.easeIn.transform(t), 0, t, false),
+        _example('Braking', Curves.easeOut.transform(t), 0, t, true),
+        _example('Turning', t, Curves.easeInOut.transform(t) * 0.18, t, false),
       ]);
     });
   }
 
-  Widget _example(String label, double progress, double angle) => Column(children: [
-    SizedBox(width: 80, height: 45, child: Stack(children: [
-      Positioned(left: progress * 45, top: 8, child: Transform.rotate(angle: angle, child: const Icon(Icons.directions_car, color: mutedGreen))),
+  Widget _example(String label, double progress, double angle, double time, bool brake) => Expanded(child: Column(children: [
+    SizedBox(width: 90, height: 54, child: Stack(children: [
+      Positioned(left: 5, right: 5, bottom: 8, child: Container(height: 1, color: mutedGreen.withValues(alpha: 0.25))),
+      if (label == 'Speeding up') Positioned(left: 6, top: 20, child: Opacity(opacity: 0.2 + 0.6 * time, child: const Icon(Icons.short_text, color: mutedGreen, size: 19))),
+      Positioned(left: 10 + progress * 40, top: 12, child: Transform.rotate(angle: angle, child: Icon(Icons.directions_car_filled, color: brake && time > 0.5 ? const Color(0xFFA9554E) : mutedGreen, size: 28))),
     ])),
-    Text(label, style: const TextStyle(fontSize: 11)),
-  ]);
+    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+  ]));
 }
 
 class CarIllustration extends StatelessWidget {
-  const CarIllustration({super.key});
+  const CarIllustration({super.key, this.variant = 0});
+  final int variant;
 
   @override
   Widget build(BuildContext context) {
@@ -60,10 +74,10 @@ class CarIllustration extends StatelessWidget {
           end: Alignment.bottomCenter,
         ),
       ),
-      child: const Stack(
+      child: Stack(
         children: [
-          Positioned.fill(child: CustomPaint(painter: _RoadPainter())),
-          Center(child: Icon(Icons.directions_car, color: Colors.white, size: 55)),
+          const Positioned.fill(child: CustomPaint(painter: _RoadPainter())),
+          Center(child: Icon(variant == 1 ? Icons.electric_car : variant == 2 ? Icons.airport_shuttle : Icons.directions_car, color: Colors.white, size: 55)),
         ],
       ),
     );

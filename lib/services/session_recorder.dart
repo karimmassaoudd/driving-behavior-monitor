@@ -3,8 +3,10 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'package:geolocator/geolocator.dart';
 import '../models/driving_session.dart';
 import 'movement_detector.dart';
+import 'journey_video.dart';
 
 class SessionRecorder {
+  final JourneyVideo video = JourneyVideo();
   final MovementDetector _detector = MovementDetector();
   final Stopwatch _stopwatch = Stopwatch();
   StreamSubscription<UserAccelerometerEvent>? _accelerometerSubscription;
@@ -14,7 +16,9 @@ class SessionRecorder {
   bool _receivedGyroscope = false;
   String? errorMessage;
   String? locationError;
+  String? videoError;
   StreamSubscription<Position>? _locationSubscription;
+  bool get locationActive => _locationSubscription != null;
   final List<LocationPoint> _locations = [];
 
   Future<String?> enableLocation() async {
@@ -70,6 +74,7 @@ class SessionRecorder {
 
   Future<DrivingSession> stop() async {
     _stopwatch.stop();
+    try { await video.stop(); } catch (_) { videoError = 'Video could not be saved.'; }
     await _cancelSubscriptions();
     return DrivingSession(
       id: _startedAt!.microsecondsSinceEpoch.toString(),
@@ -78,11 +83,13 @@ class SessionRecorder {
       turningEvents: _detector.turningEvents,
       turnTimestamps: List.of(_detector.turnTimestamps),
       locations: List.of(_locations),
+      videoPath: video.savedPath,
     );
   }
 
   Future<void> cancel() async {
     _stopwatch.stop();
+    try { await video.stop(); } catch (_) { videoError = 'Video could not be saved.'; }
     await _cancelSubscriptions();
   }
 
