@@ -59,13 +59,14 @@ class _MovementExamplesState extends State<MovementExamples>
 }
 
 class CarIllustration extends StatelessWidget {
-  const CarIllustration({super.key, this.variant = 0});
+  const CarIllustration({super.key, this.variant = 0, this.height = 220});
   final int variant;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 124,
+      height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         gradient: const LinearGradient(

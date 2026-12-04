@@ -4,8 +4,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
 class SessionVideo extends StatefulWidget {
-  const SessionVideo({super.key, required this.path});
+  const SessionVideo({super.key, required this.path, this.allowDelete = true});
   final String path;
+  final bool allowDelete;
   @override
   State<SessionVideo> createState() => _SessionVideoState();
 }
@@ -52,7 +53,7 @@ class _SessionVideoState extends State<SessionVideo> {
     if (_deleted) const Text('Video deleted') else ...[
       if (_player != null) AspectRatio(aspectRatio: _player!.value.aspectRatio, child: VideoPlayer(_player!)),
       if (_error != null) Text(_error!),
-      Wrap(children: [TextButton(onPressed: _player == null ? _play : () { setState(() { if (_player!.value.isPlaying) { _player!.pause(); } else { _player!.play(); } }); }, child: Text(_player == null ? 'Play video' : (_player!.value.isPlaying ? 'Pause' : 'Play'))), TextButton(onPressed: _delete, child: const Text('Delete video'))]),
+      Wrap(children: [TextButton(onPressed: _player == null ? _play : () { setState(() { if (_player!.value.isPlaying) { _player!.pause(); } else { _player!.play(); } }); }, child: Text(_player == null ? 'Play video' : (_player!.value.isPlaying ? 'Pause' : 'Play'))), if (widget.allowDelete) TextButton(onPressed: _delete, child: const Text('Delete video'))]),
     ],
   ]);
 }

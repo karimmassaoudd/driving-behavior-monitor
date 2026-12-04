@@ -21,6 +21,13 @@ class SessionRecorder {
   StreamSubscription<Position>? _locationSubscription;
   bool get locationActive => _locationSubscription != null;
   final List<LocationPoint> _locations = [];
+  double? _speedKmh;
+  DateTime? _speedReceivedAt;
+  double? get speedKmh {
+    final received = _speedReceivedAt;
+    if (!locationActive || received == null || DateTime.now().difference(received) > const Duration(seconds: 10)) return null;
+    return _speedKmh;
+  }
   double _motion = 0;
   double _rotation = 0;
   double get motionActivity => _motion;
@@ -34,11 +41,22 @@ class SessionRecorder {
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return 'Location permission was not granted.';
-      _locationSubscription = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 10)).listen((position) {
+      _locationSubscription = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 0)).listen((position) {
         if (_stopwatch.isRunning && position.accuracy > 0 && position.accuracy <= 100) {
-          _locations.add(LocationPoint(latitude: position.latitude, longitude: position.longitude, time: position.timestamp, accuracy: position.accuracy));
+          final previous = _locations.isEmpty ? null : _locations.last;
+          if (previous == null || position.timestamp.difference(previous.time) >= const Duration(seconds: 10) || Geolocator.distanceBetween(previous.latitude, previous.longitude, position.latitude, position.longitude) >= 10) {
+            _locations.add(LocationPoint(latitude: position.latitude, longitude: position.longitude, time: position.timestamp, accuracy: position.accuracy));
+          }
         }
-      }, onError: (_) { locationError = 'Location updates stopped. Check GPS and permissions.'; });
+        final age = DateTime.now().difference(position.timestamp);
+        if (_stopwatch.isRunning && position.hasSpeed && position.speed.isFinite && position.speed >= 0 && position.accuracy > 0 && position.accuracy <= 50 && age >= Duration.zero && age <= const Duration(seconds: 10) && (!position.hasSpeedAccuracy || (position.speedAccuracy.isFinite && position.speedAccuracy >= 0 && position.speedAccuracy <= 3))) {
+          _speedKmh = position.speed * 3.6;
+          _speedReceivedAt = DateTime.now();
+        } else {
+          _speedKmh = null;
+          _speedReceivedAt = null;
+        }
+      }, onError: (_) { _speedKmh = null; _speedReceivedAt = null; locationError = 'Location updates stopped. Check GPS and permissions.'; });
       return null;
     } catch (_) {
       return 'Could not start location tracking.';
@@ -46,6 +64,8 @@ class SessionRecorder {
   }
 
   Future<void> stopLocation() async {
+    _speedKmh = null;
+    _speedReceivedAt = null;
     await _locationSubscription?.cancel();
     _locationSubscription = null;
   }

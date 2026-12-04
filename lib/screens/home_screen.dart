@@ -57,7 +57,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final accepted = await showDialog<bool>(context: context, builder: (context) => StatefulBuilder(builder: (context, update) => AlertDialog(
         title: const Text('Adjust photo'),
         content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(height: 124, width: double.infinity, child: _photoPreview(selected.path, zoom, x, y))),
+          ClipRRect(borderRadius: BorderRadius.circular(12), child: AspectRatio(aspectRatio: 1.6, child: _photoPreview(selected.path, zoom, x, y))),
           const Text('Zoom'), Slider(value: zoom, min: 1, max: 3, onChanged: (v) => update(() => zoom = v)),
           const Text('Horizontal position'), Slider(value: x, min: -1, max: 1, onChanged: (v) => update(() => x = v)),
           const Text('Vertical position'), Slider(value: y, min: -1, max: 1, onChanged: (v) => update(() => y = v)),
@@ -138,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 8),
             const Text('Driving behavior monitor', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
             const SizedBox(height: 18),
-            if (_photoPath == null || _showIllustration) CarIllustration(variant: _illustration) else ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(height: 124, width: double.infinity, child: _photoPreview(_photoPath!, _photoZoom, _photoX, _photoY))),
+            if (_photoPath == null || _showIllustration) CarIllustration(variant: _illustration) else ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(height: 220, width: double.infinity, child: _photoPreview(_photoPath!, _photoZoom, _photoX, _photoY))),
             Wrap(spacing: 8, children: [
               TextButton.icon(onPressed: () => _choosePhoto(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose photo')),
               TextButton.icon(onPressed: () => _choosePhoto(ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Take photo')),
@@ -168,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
               text: 'This app receives phone sensor readings during a session. Turning detection is experimental.',
             ),
             const SizedBox(height: 35),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Record GPS route'), subtitle: const Text('Optional; collected only in the foreground. Viewing a map requests tiles online.'), value: _useLocation, onChanged: _starting ? null : (value) => setState(() => _useLocation = value)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Record GPS route and speed'), subtitle: const Text('Optional; collected only in the foreground. Viewing a map requests tiles online.'), value: _useLocation, onChanged: _starting ? null : (value) => setState(() => _useLocation = value)),
             PrimaryButton(label: _starting ? 'Checking phone sensors...' : 'Start driving session', onPressed: _starting ? () {} : _startSession),
             const SizedBox(height: 10),
             SizedBox(width: double.infinity, height: 48, child: OutlinedButton(
